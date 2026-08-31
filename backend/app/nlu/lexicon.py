@@ -168,7 +168,8 @@ LOCATION_NAMES: dict[str, str] = {**US_STATES, **CANADIAN_PROVINCES}
 LOCATION_CODES: frozenset[str] = frozenset(LOCATION_NAMES.values())
 
 # --- Makes --------------------------------------------------------------------
-# Nicknames and shorthand that never appear verbatim in Copart's `make` column.
+# Shopper nicknames.  Copart's own spelling variants (CHEVY, TOYT, "LINC -
+# LINCOLN") are folded during ingestion instead -- see ingest.normalize.
 
 MAKE_ALIASES: dict[str, str] = {
     "chevy": "CHEVROLET",
@@ -177,8 +178,6 @@ MAKE_ALIASES: dict[str, str] = {
     "benz": "MERCEDES-BENZ",
     "bimmer": "BMW",
     "beemer": "BMW",
-    "range rover": "LAND ROVER",
-    "vette": "CHEVROLET",
 }
 
 # --- Conversational control language ------------------------------------------

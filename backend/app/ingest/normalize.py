@@ -61,9 +61,30 @@ def parse_date(value: str | None) -> date | None:
     return None
 
 
+# Copart's export mixes full names with its own short codes and a
+# "CODE - FULL NAME" form.  All three appear for the same manufacturer, so they
+# are folded together at ingest rather than being papered over at query time.
+MAKE_ALIASES: dict[str, str] = {
+    "CHEV": "CHEVROLET",
+    "CHEVY": "CHEVROLET",
+    "HOND": "HONDA",
+    "MERCEDES": "MERCEDES-BENZ",
+    "MERCEDES BENZ": "MERCEDES-BENZ",
+    "NISS": "NISSAN",
+    "POLA": "POLARIS",
+    "TOYT": "TOYOTA",
+    "VW": "VOLKSWAGEN",
+}
+
+
 def normalize_make(value: str | None) -> str | None:
     text = clean_text(value)
-    return text.upper() if text else None
+    if not text:
+        return None
+    upper = text.upper()
+    if " - " in upper:  # "LINC - LINCOLN" -> "LINCOLN"
+        upper = upper.split(" - ")[-1].strip()
+    return MAKE_ALIASES.get(upper, upper)
 
 
 # Copart records a model *group* plus a more specific *detail*.  For a few
@@ -159,22 +180,20 @@ def normalize_transmission(value: str | None) -> Transmission | None:
     return Transmission.OTHER
 
 
+# Order matters: Copart writes four-wheel-drive lots as "4X4 W/REAR WHEEL DRV",
+# naming the transfer case's default axle.  Those are 4x4 vehicles, so the 4X4
+# patterns must be tested before the front/rear ones or two thirds of the 4x4
+# inventory would be filed as two-wheel drive.
 _DRIVETRAIN_RULES: tuple[tuple[tuple[str, ...], Drivetrain], ...] = (
-    (("ALL WHEEL", "ALL-WHEEL", "AWD"), Drivetrain.ALL_WHEEL_DRIVE),
-    (("FRONT WHEEL", "FRONT-WHEEL", "FWD", "4X4 W/FRONT"), Drivetrain.FRONT_WHEEL_DRIVE),
-    (("REAR WHEEL", "REAR-WHEEL", "RWD", "4X4 W/REAR"), Drivetrain.REAR_WHEEL_DRIVE),
     (("4X4", "FOUR BY FOUR", "4WD", "FOUR WHEEL"), Drivetrain.FOUR_WHEEL_DRIVE),
-    (("4X2", "TWO WHEEL", "2WD"), Drivetrain.REAR_WHEEL_DRIVE),
+    (("ALL WHEEL", "ALL-WHEEL", "AWD"), Drivetrain.ALL_WHEEL_DRIVE),
+    (("FRONT WHEEL", "FRONT-WHEEL", "FWD"), Drivetrain.FRONT_WHEEL_DRIVE),
+    (("REAR WHEEL", "REAR-WHEEL", "RWD", "4X2", "TWO WHEEL", "2WD"), Drivetrain.REAR_WHEEL_DRIVE),
 )
 
 
 def normalize_drivetrain(value: str | None) -> Drivetrain | None:
-    """Classify Copart's drivetrain text.
-
-    Copart writes four-wheel-drive lots as "4X4 W/REAR WHEEL DRV" -- describing
-    the transfer case's default axle -- so those are matched before the bare
-    "4X4" rule and reported by their driven axle.
-    """
+    """Classify Copart's free-text drivetrain."""
     text = clean_text(value)
     if text is None:
         return None

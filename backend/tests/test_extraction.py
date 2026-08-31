@@ -183,3 +183,14 @@ def test_extraction_never_reads_a_stopword_as_a_model(
     update = parse(extractor, "show me the best cars under 10k")
     assert "models" not in update.set_values
     assert "makes" not in update.set_values
+
+
+def test_a_folded_copart_make_variant_is_searchable_by_nickname(
+    extractor: RuleBasedFilterExtractor,
+) -> None:
+    """Ingestion folds Copart's CHEVY/CHEV spellings, so only CHEVROLET is in scope."""
+    vocabulary = Vocabulary(makes=frozenset({"CHEVROLET"}), models=frozenset())
+    update = extractor.extract(
+        "chevy pickups", current=SearchFilters(), vocabulary=vocabulary
+    ).update
+    assert update.set_values["makes"] == ["CHEVROLET"]

@@ -47,8 +47,19 @@ def _miles(value: float) -> str:
     return f"{value:,.0f} mi"
 
 
+# Words that read wrong in title case.
+_ACRONYMS = frozenset({"SUV", "ATV", "RV", "EV", "BMW", "GMC", "AMC", "MG", "USA"})
+
+
 def _titles(values: list[str]) -> str:
-    return ", ".join(value.replace("_", " ").title() for value in values)
+    return ", ".join(_title_case(value) for value in values)
+
+
+def _title_case(value: str) -> str:
+    words = value.replace("_", " ").split()
+    return " ".join(
+        word.upper() if word.upper() in _ACRONYMS else word.title() for word in words
+    )
 
 
 def _range_label(

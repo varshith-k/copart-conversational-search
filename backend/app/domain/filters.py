@@ -9,8 +9,8 @@ and "forget the price limit" expressible without re-stating the whole query.
 
 from __future__ import annotations
 
-from enum import StrEnum
 from collections.abc import Iterable
+from enum import StrEnum
 from typing import Any, ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -100,7 +100,14 @@ class SearchFilters(BaseModel):
 
     @model_validator(mode="after")
     def _dedupe_enum_lists(self) -> SearchFilters:
-        for name in ("title_categories", "vehicle_types", "fuel_types", "transmissions", "drivetrains"):
+        enum_lists = (
+            "title_categories",
+            "vehicle_types",
+            "fuel_types",
+            "transmissions",
+            "drivetrains",
+        )
+        for name in enum_lists:
             current = getattr(self, name)
             deduped = list(dict.fromkeys(current))
             if deduped != current:

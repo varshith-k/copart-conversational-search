@@ -28,6 +28,14 @@ from app.search.repository import SearchPage, Vocabulary
 
 _SELECT_COLUMNS = ", ".join(VEHICLE_COLUMNS)
 
+# Columns a filter can bound that an export may simply not populate.
+NULLABLE_FILTER_COLUMNS: tuple[str, ...] = (
+    "current_bid_usd",
+    "repair_cost_usd",
+    "odometer",
+    "year",
+)
+
 
 def _in_clause(column: str, values: Sequence[Any]) -> tuple[str, list[Any]]:
     placeholders = ", ".join("?" * len(values))
@@ -132,6 +140,7 @@ class SqliteVehicleRepository:
         self._writer.execute("PRAGMA journal_mode=WAL")
         create_schema(self._writer)
         self._vocabulary: Vocabulary | None = None
+        self._unavailable: frozenset[str] | None = None
 
     def _new_connection(self) -> sqlite3.Connection:
         connection = connect(self._dsn)
@@ -156,6 +165,7 @@ class SqliteVehicleRepository:
     def replace_all(self, vehicles: Iterable[Vehicle]) -> int:
         count = replace_vehicles(self._writer, vehicles)
         self._vocabulary = None
+        self._unavailable = None
         return count
 
     def close(self) -> None:
@@ -197,6 +207,25 @@ class SqliteVehicleRepository:
         if self._vocabulary is None:
             self._vocabulary = self._build_vocabulary()
         return self._vocabulary
+
+    def unavailable_fields(self) -> frozenset[str]:
+        """Filterable columns that are null on every lot in this export.
+
+        Derived rather than hardcoded: Copart's public export withholds bids,
+        but a member export that includes them makes the warning disappear on
+        its own.
+        """
+        if self._unavailable is None:
+            missing = {
+                column
+                for column in NULLABLE_FILTER_COLUMNS
+                if self._connection.execute(
+                    f"SELECT COUNT({column}) AS n FROM vehicles"
+                ).fetchone()["n"]
+                == 0
+            }
+            self._unavailable = frozenset(missing)
+        return self._unavailable
 
     def _count_where(self, where: str, params: Sequence[Any]) -> int:
         row = self._connection.execute(

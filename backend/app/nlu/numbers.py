@@ -115,7 +115,8 @@ class _Scanner:
 
 _RANGE_PATTERNS = (
     re.compile(rf"\b(?:between|from)\s+{_AMOUNT}\s+(?:and|to|-|through)\s+{_AMOUNT}"),
-    re.compile(rf"{_AMOUNT}\s*(?:-|–|—|to)\s*{_AMOUNT}"),
+    # Shoppers paste en/em dashes as often as hyphens.
+    re.compile(rf"{_AMOUNT}\s*(?:-|\u2013|\u2014|to)\s*{_AMOUNT}"),
 )
 
 _YEAR_MIN_PATTERNS = (

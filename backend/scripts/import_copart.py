@@ -15,14 +15,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.config import get_settings  # noqa: E402
-from app.ingest.copart_csv import CopartInventoryLoader  # noqa: E402
-from app.ingest.database import connect, count_vehicles, create_schema, replace_vehicles  # noqa: E402
+from app.config import get_settings
+from app.ingest.copart_csv import CopartInventoryLoader
+from app.ingest.database import (
+    connect,
+    count_vehicles,
+    create_schema,
+    replace_vehicles,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("csv_path", type=Path, help="Copart export (.csv or .csv.gz)")
     parser.add_argument(
         "--database",

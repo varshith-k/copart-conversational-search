@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     # LLM extraction is opt-in.  Unset, the app uses the rule-based extractor.
     llm_provider: str | None = None
     anthropic_api_key: str | None = None
-    llm_model: str = "claude-sonnet-5"
+    llm_model: str = "claude-opus-5"
     llm_timeout_seconds: float = Field(default=12.0, gt=0)
 
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])

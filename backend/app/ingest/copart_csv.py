@@ -11,7 +11,7 @@ from __future__ import annotations
 import csv
 import gzip
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from io import TextIOWrapper
@@ -150,7 +150,7 @@ class CopartInventoryLoader:
             for line_number, row in enumerate(reader, start=2):
                 try:
                     vehicle = self._build_vehicle(row, columns)
-                except Exception as exc:  # noqa: BLE001 - one bad row must not abort the import
+                except Exception as exc:
                     report.record_error(f"line {line_number}: {exc}")
                     continue
                 if vehicle is None:
@@ -163,7 +163,7 @@ class CopartInventoryLoader:
                 report.imported += 1
                 yield vehicle
 
-    def _resolve_columns(self, headers: list[str]) -> dict[str, str]:
+    def _resolve_columns(self, headers: Sequence[str]) -> dict[str, str]:
         by_normalized = {_normalize_header(h): h for h in headers}
         resolved: dict[str, str] = {}
         for field_name, aliases in FIELD_ALIASES.items():

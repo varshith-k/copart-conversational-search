@@ -13,6 +13,7 @@ from fastapi import Depends, Request
 
 from app.config import Settings, get_settings
 from app.search.repository import VehicleRepository
+from app.services.search_service import ConversationalSearchService
 
 
 def get_repository(request: Request) -> VehicleRepository:
@@ -20,5 +21,11 @@ def get_repository(request: Request) -> VehicleRepository:
     return repository
 
 
+def get_search_service(request: Request) -> ConversationalSearchService:
+    service: ConversationalSearchService = request.app.state.search_service
+    return service
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 RepositoryDep = Annotated[VehicleRepository, Depends(get_repository)]
+SearchServiceDep = Annotated[ConversationalSearchService, Depends(get_search_service)]

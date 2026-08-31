@@ -11,7 +11,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router
 from app.config import Settings, get_settings
+from app.conversation.state import InMemoryConversationStore
+from app.nlu.factory import build_extractor
 from app.search.sqlite_repository import SqliteVehicleRepository
+from app.services.search_service import ConversationalSearchService
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +35,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = settings
         app.state.repository = build_repository(settings)
-        logger.info("inventory loaded: %d lots", app.state.repository.total_inventory())
+        extractor = build_extractor(settings)
+        app.state.search_service = ConversationalSearchService(
+            repository=app.state.repository,
+            extractor=extractor,
+            store=InMemoryConversationStore(),
+            page_size=settings.default_page_size,
+        )
+        logger.info(
+            "inventory loaded: %d lots; extractor: %s",
+            app.state.repository.total_inventory(),
+            extractor.name,
+        )
         yield
         app.state.repository.close()
 

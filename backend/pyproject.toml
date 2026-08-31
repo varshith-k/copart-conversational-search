@@ -12,6 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+llm = ["anthropic>=0.40"]
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
@@ -48,3 +49,8 @@ disallow_untyped_defs = true
 [[tool.mypy.overrides]]
 module = "tests.*"
 disallow_untyped_defs = false
+
+# Optional extra: installed only with `pip install -e ".[llm]"`.
+[[tool.mypy.overrides]]
+module = "anthropic.*"
+ignore_missing_imports = true

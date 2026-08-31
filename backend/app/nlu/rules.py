@@ -12,10 +12,11 @@ phrases: "clear title" is a title value, but "clear" is also a removal verb and
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
-from app.domain.enums import Drivetrain, FuelType, TitleCategory, Transmission, VehicleType
 from app.domain.filters import FilterUpdate, SearchFilters
 from app.domain.text import search_key
 from app.nlu import lexicon as lex
@@ -28,26 +29,31 @@ MIN_NAME_KEY_LENGTH = 3
 
 # Words that must never be read as a make or model, because they carry meaning
 # elsewhere in the grammar.
-STOPWORDS: frozenset[str] = frozenset(
-    """
-    a an and the any all also too more less than under over between from with without
-    show me find want need only just show only some other another that this these those
-    car cars vehicle vehicles lot lots auction inventory search results
-    price priced bid bids budget cost costs cheap expensive dollars usd
-    year years old older new newer newest mile miles mileage odometer
-    make makes model models title titles damage damaged condition location state
-    remove forget drop clear ignore keep add include instead actually change switch
-    is are was were be been have has had do does did can could would should
-    good great best top nice clean dirty run runs running drive drives driving
-    """.split()
-)
+STOPWORDS: frozenset[str] = frozenset({
+    "a", "an", "and", "the", "any", "all", "also", "too", "more", "less", "than", "under",
+    "over", "between", "from", "with", "without", "show", "me", "find", "want", "need", "only",
+    "just", "some", "other", "another", "that", "this", "these", "those", "car", "cars",
+    "vehicle", "vehicles", "lot", "lots", "auction", "inventory", "search", "results", "price",
+    "priced", "bid", "bids", "budget", "cost", "costs", "cheap", "expensive", "dollars", "usd",
+    "year", "years", "old", "older", "new", "newer", "newest", "mile", "miles", "mileage",
+    "odometer", "make", "makes", "model", "models", "title", "titles", "damage", "damaged",
+    "condition", "location", "state", "remove", "forget", "drop", "clear", "ignore", "keep",
+    "add", "include", "instead", "actually", "change", "switch", "is", "are", "was", "were",
+    "be", "been", "have", "has", "had", "do", "does", "did", "can", "could", "would", "should",
+    "good", "great", "best", "top", "nice", "clean", "dirty", "run", "runs", "running", "drive",
+    "drives", "driving",
+})
 
 _LOCATION_PREPOSITION = re.compile(
     r"\b(?:in|near|around|from|at|located in|within)\s+([a-z]{2})\b"
 )
 
 _CONDITION_PHRASES: tuple[tuple[re.Pattern[str], str, bool], ...] = (
-    (re.compile(r"\b(?:doesn'?t run|does not run|not running|non[- ]runner)\b"), "run_and_drive", False),
+    (
+        re.compile(r"\b(?:doesn'?t run|does not run|not running|non[- ]runner)\b"),
+        "run_and_drive",
+        False,
+    ),
     (re.compile(r"\bruns?\s*(?:and|&)\s*drives?\b"), "run_and_drive", True),
     (re.compile(r"\brun\s*(?:and|&)\s*drive\b"), "run_and_drive", True),
     (re.compile(r"\bdriv(?:e)?able\b"), "run_and_drive", True),
@@ -151,7 +157,7 @@ class RuleBasedFilterExtractor:
     def _scan_phrase_map(
         self,
         scan: _Scan,
-        phrases: dict[str, TitleCategory | VehicleType | Transmission | FuelType | Drivetrain],
+        phrases: Mapping[str, StrEnum],
         field_name: str,
         label: str,
         adding: bool,

@@ -2,15 +2,24 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
-from app.api.dependencies import RepositoryDep, SettingsDep
+from app.api.dependencies import RepositoryDep, SearchServiceDep, SettingsDep
 from app.api.schemas import (
+    ConversationResponse,
+    FilterChipModel,
     HealthResponse,
     InventoryMetaResponse,
+    MessageRequest,
+    TurnResponse,
+    TurnSummary,
     VehicleSearchRequest,
     VehicleSearchResponse,
 )
+from app.conversation.state import Conversation
+from app.domain.filters import FILTER_GROUPS
+from app.services.messages import describe_filters
+from app.services.search_service import ConversationalSearchService
 
 # Columns Copart's public export withholds.  Surfaced so the UI can explain why
 # a price filter returns nothing instead of looking broken.
@@ -60,4 +69,81 @@ def inventory_meta(repository: RepositoryDep) -> InventoryMetaResponse:
         states=sorted(vocabulary.states),
         damage_types=sorted(vocabulary.damage_types),
         unavailable_fields=UNAVAILABLE_IN_PUBLIC_EXPORT,
+    )
+
+
+# --- Conversational search ----------------------------------------------------
+
+
+def _load_conversation(service: ConversationalSearchService, conversation_id: str) -> Conversation:
+    conversation = service.get(conversation_id)
+    if conversation is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Unknown or expired conversation. Start a new one at POST /api/conversations.",
+        )
+    return conversation
+
+
+@router.post("/conversations", response_model=ConversationResponse, status_code=201)
+def create_conversation(service: SearchServiceDep) -> ConversationResponse:
+    return _to_conversation_response(service.start())
+
+
+@router.get("/conversations/{conversation_id}", response_model=ConversationResponse)
+def get_conversation(conversation_id: str, service: SearchServiceDep) -> ConversationResponse:
+    return _to_conversation_response(_load_conversation(service, conversation_id))
+
+
+@router.post("/conversations/{conversation_id}/messages", response_model=TurnResponse)
+def post_message(
+    conversation_id: str, request: MessageRequest, service: SearchServiceDep
+) -> TurnResponse:
+    """Answer one conversational turn against the conversation's active filters."""
+    conversation = _load_conversation(service, conversation_id)
+    outcome = service.handle_message(
+        conversation,
+        request.message,
+        limit=request.limit,
+        offset=request.offset,
+        sort=request.sort,
+    )
+    return TurnResponse.from_outcome(outcome)
+
+
+@router.delete("/conversations/{conversation_id}/filters/{group}", response_model=TurnResponse)
+def remove_filter(
+    conversation_id: str, group: str, service: SearchServiceDep
+) -> TurnResponse:
+    """Clear one criterion, as when a user dismisses its chip."""
+    conversation = _load_conversation(service, conversation_id)
+    if group not in FILTER_GROUPS:
+        raise HTTPException(status_code=400, detail=f"Unknown filter group: {group}")
+    return TurnResponse.from_outcome(service.remove_filter_group(conversation, group))
+
+
+@router.post("/conversations/{conversation_id}/reset", response_model=ConversationResponse)
+def reset_conversation(conversation_id: str, service: SearchServiceDep) -> ConversationResponse:
+    conversation = _load_conversation(service, conversation_id)
+    service.reset(conversation)
+    return _to_conversation_response(conversation)
+
+
+def _to_conversation_response(conversation: Conversation) -> ConversationResponse:
+    return ConversationResponse(
+        conversation_id=conversation.id,
+        filters=conversation.filters,
+        chips=[
+            FilterChipModel(group=chip.group, label=chip.label)
+            for chip in describe_filters(conversation.filters)
+        ],
+        turns=[
+            TurnSummary(
+                user_message=turn.user_message,
+                assistant_message=turn.assistant_message,
+                result_count=turn.result_count,
+                created_at=turn.created_at,
+            )
+            for turn in conversation.turns
+        ],
     )

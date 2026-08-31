@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api } from './api'
 import { Conversation } from './components/Conversation'
+import { ExportNotice } from './components/ExportNotice'
 import { FilterChips } from './components/FilterChips'
 import { Results } from './components/Results'
 import type {
   ChatMessage,
   FilterChip,
+  Health,
   InventoryMeta,
   RelaxationSuggestion,
   SortOrder,
@@ -25,6 +27,7 @@ const GREETING: ChatMessage = {
 export default function App() {
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [meta, setMeta] = useState<InventoryMeta | null>(null)
+  const [health, setHealth] = useState<Health | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING])
   const [chips, setChips] = useState<FilterChip[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
@@ -48,13 +51,15 @@ export default function App() {
     let cancelled = false
     async function start() {
       try {
-        const [conversation, inventory] = await Promise.all([
+        const [conversation, inventory, status] = await Promise.all([
           api.startConversation(),
           api.meta(),
+          api.health(),
         ])
         if (cancelled) return
         setConversationId(conversation.conversation_id)
         setMeta(inventory)
+        setHealth(status)
       } catch (cause) {
         if (!cancelled) setError(describe(cause))
       }
@@ -153,6 +158,7 @@ export default function App() {
             {meta
               ? `${meta.total_lots.toLocaleString()} real Copart lots`
               : 'Loading inventory…'}
+            {health && ` · ${health.extractor === 'llm' ? 'LLM' : 'rule-based'} parser`}
           </p>
         </div>
       </header>
@@ -162,6 +168,8 @@ export default function App() {
           {error}
         </div>
       )}
+
+      {meta && <ExportNotice meta={meta} />}
 
       <main className="layout">
         <Conversation

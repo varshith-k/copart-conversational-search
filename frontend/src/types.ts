@@ -73,6 +73,12 @@ export interface ConversationResponse {
   turns: { user_message: string; assistant_message: string; result_count: number }[]
 }
 
+export interface Health {
+  status: string
+  inventory_count: number
+  extractor: string
+}
+
 export interface InventoryMeta {
   total_lots: number
   makes: string[]

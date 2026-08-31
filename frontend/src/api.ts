@@ -1,5 +1,6 @@
 import type {
   ConversationResponse,
+  Health,
   InventoryMeta,
   SortOrder,
   TurnResponse,
@@ -50,6 +51,8 @@ async function readErrorDetail(response: Response): Promise<string> {
 }
 
 export const api = {
+  health: () => request<Health>('/health'),
+
   meta: () => request<InventoryMeta>('/meta/inventory'),
 
   startConversation: () =>

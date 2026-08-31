@@ -38,6 +38,7 @@ body {
   font-size: 0.9rem;
 }
 .banner.error { background: #fdecec; color: var(--bad); border-bottom: 1px solid #f5c6c6; }
+.banner.notice { background: #fff8e6; color: #6b4d05; border-bottom: 1px solid #f0e0b4; }
 
 .layout {
   flex: 1;

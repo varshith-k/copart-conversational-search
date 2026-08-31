@@ -12,6 +12,7 @@ from datetime import date
 
 import pytest
 
+from app.conversation.state import InMemoryConversationStore
 from app.domain.enums import (
     Drivetrain,
     FuelType,
@@ -22,7 +23,9 @@ from app.domain.enums import (
     VehicleType,
 )
 from app.domain.vehicle import Vehicle
+from app.nlu.rules import RuleBasedFilterExtractor
 from app.search.sqlite_repository import SqliteVehicleRepository
+from app.services.search_service import ConversationalSearchService
 
 
 def make_vehicle(lot_number: str, **overrides: object) -> Vehicle:
@@ -138,3 +141,20 @@ def repository() -> Iterator[SqliteVehicleRepository]:
     repo = SqliteVehicleRepository.in_memory(INVENTORY)
     yield repo
     repo.close()
+
+
+@pytest.fixture
+def store() -> InMemoryConversationStore:
+    return InMemoryConversationStore()
+
+
+@pytest.fixture
+def service(
+    repository: SqliteVehicleRepository, store: InMemoryConversationStore
+) -> ConversationalSearchService:
+    return ConversationalSearchService(
+        repository=repository,
+        extractor=RuleBasedFilterExtractor(),
+        store=store,
+        page_size=20,
+    )

@@ -17,7 +17,7 @@ from app.api.schemas import (
     VehicleSearchResponse,
 )
 from app.conversation.state import Conversation
-from app.domain.filters import FILTER_GROUPS
+from app.domain.filters import FILTER_GROUPS, SortOrder
 from app.services.messages import describe_filters
 from app.services.search_service import ConversationalSearchService
 
@@ -147,3 +147,19 @@ def _to_conversation_response(conversation: Conversation) -> ConversationRespons
             for turn in conversation.turns
         ],
     )
+
+
+@router.get("/conversations/{conversation_id}/results", response_model=TurnResponse)
+def get_results(
+    conversation_id: str,
+    service: SearchServiceDep,
+    limit: int = 12,
+    offset: int = 0,
+    sort: SortOrder = SortOrder.RELEVANCE,
+) -> TurnResponse:
+    """Re-page or re-sort the current filters without recording a turn."""
+    conversation = _load_conversation(service, conversation_id)
+    if not 1 <= limit <= 100:
+        raise HTTPException(status_code=400, detail="limit must be between 1 and 100")
+    outcome = service.page(conversation, limit=limit, offset=offset, sort=sort)
+    return TurnResponse.from_outcome(outcome)

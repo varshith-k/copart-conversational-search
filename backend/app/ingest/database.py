@@ -119,7 +119,17 @@ SCHEMA_VERSION = 1
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
-    connection = sqlite3.connect(str(path))
+    """Open a connection.
+
+    `check_same_thread=False` disables sqlite3's owning-thread guard so the
+    repository can close connections it handed to worker threads.  Isolation is
+    still preserved: the repository gives every thread its own connection rather
+    than sharing one.
+    """
+    target = str(path)
+    connection = sqlite3.connect(
+        target, uri=target.startswith("file:"), check_same_thread=False
+    )
     connection.row_factory = sqlite3.Row
     return connection
 

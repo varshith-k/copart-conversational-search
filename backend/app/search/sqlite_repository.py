@@ -8,9 +8,11 @@ conversation produced the filters.
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from app.domain.filters import SearchFilters, SortOrder
 from app.domain.text import search_key
@@ -99,14 +101,51 @@ def build_where(filters: SearchFilters) -> tuple[str, list[Any]]:
     return where, params
 
 
+def _dsn_for(database_path: Path | str) -> str:
+    """Resolve a connection string that several threads can share.
+
+    A plain `:memory:` database is private to the connection that opened it,
+    which breaks as soon as a request is served from a worker thread.  Naming
+    the in-memory database and enabling shared cache gives every thread the same
+    one, matching how a file-backed database already behaves.
+    """
+    if str(database_path) == ":memory:":
+        return f"file:copart-{uuid4().hex}?mode=memory&cache=shared"
+    return str(database_path)
+
+
 class SqliteVehicleRepository:
-    """`VehicleRepository` over a SQLite file (or `:memory:` for tests)."""
+    """`VehicleRepository` over a SQLite file (or `:memory:` for tests).
+
+    SQLite connections cannot cross threads and the API serves sync handlers from
+    a threadpool, so each thread gets its own connection.  The writer connection
+    is retained for the lifetime of the repository, which is what keeps a
+    shared-cache in-memory database alive.
+    """
 
     def __init__(self, database_path: Path | str) -> None:
-        self._connection = connect(database_path)
-        self._connection.execute("PRAGMA journal_mode=WAL")
-        create_schema(self._connection)
+        self._dsn = _dsn_for(database_path)
+        self._local = threading.local()
+        self._connections: list[sqlite3.Connection] = []
+        self._lock = threading.Lock()
+        self._writer = self._new_connection()
+        self._writer.execute("PRAGMA journal_mode=WAL")
+        create_schema(self._writer)
         self._vocabulary: Vocabulary | None = None
+
+    def _new_connection(self) -> sqlite3.Connection:
+        connection = connect(self._dsn)
+        with self._lock:
+            self._connections.append(connection)
+        return connection
+
+    @property
+    def _connection(self) -> sqlite3.Connection:
+        existing: sqlite3.Connection | None = getattr(self._local, "connection", None)
+        if existing is None:
+            existing = self._new_connection()
+            self._local.connection = existing
+        return existing
 
     @classmethod
     def in_memory(cls, vehicles: Iterable[Vehicle] = ()) -> SqliteVehicleRepository:
@@ -115,12 +154,15 @@ class SqliteVehicleRepository:
         return repository
 
     def replace_all(self, vehicles: Iterable[Vehicle]) -> int:
-        count = replace_vehicles(self._connection, vehicles)
+        count = replace_vehicles(self._writer, vehicles)
         self._vocabulary = None
         return count
 
     def close(self) -> None:
-        self._connection.close()
+        with self._lock:
+            connections, self._connections = self._connections, []
+        for connection in connections:
+            connection.close()
 
     def search(
         self,

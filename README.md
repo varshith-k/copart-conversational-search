@@ -31,9 +31,9 @@ an LLM extractor is wired in behind the same interface and engages only when con
 ## The data, and one honest caveat
 
 The inventory is **real Copart lot data** — real lot numbers, makes, models, damage
-codes, title codes, odometer readings, yards and sale dates — imported from Copart's
-publicly released daily export sample (see [`backend/data/README.md`](backend/data/README.md)
-for provenance and attribution).
+codes, title codes, odometer readings, yards and sale dates — downloaded at setup from
+Copart's publicly released daily export sample (see
+[`backend/data/README.md`](backend/data/README.md) for provenance and attribution).
 
 Copart withholds nine columns from that public export, publishing them as the literal
 `[PREMIUM]`: **VIN, high bid, Buy It Now price, estimated retail value, images, seller
@@ -156,8 +156,8 @@ backend/
     search/       repository Protocol, SQLite implementation, ranking
     services/     orchestration, reply/chip composition
     ingest/       CSV loader, value normalization, SQLite schema
-  scripts/import_copart.py
-  data/copart_sales.csv.gz        25,975 real Copart lots
+  scripts/fetch_copart_data.py    downloads 25,975 real Copart lots
+  scripts/import_copart.py        normalizes them into indexed SQLite
   tests/                          187 tests
 frontend/src/
   App.tsx, api.ts, types.ts, format.ts, components/
@@ -207,9 +207,18 @@ cd backend
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 
-# Build the inventory database from the bundled real Copart export (~10s)
+# Download the public Copart export (~26k lots, 1.7 MB, needs network)
+.venv/bin/python scripts/fetch_copart_data.py
+
+# Build the indexed inventory database (~10s)
 .venv/bin/python scripts/import_copart.py data/copart_sales.csv.gz
 ```
+
+The dataset is **not vendored into this repository** — it belongs to its publisher, not
+to this project. `fetch_copart_data.py` asks the source repository which daily slices it
+currently publishes, merges them, and de-duplicates by lot number, so it keeps working as
+that rolling window moves. Already have a Copart export? Skip the fetch and import yours
+directly.
 
 ```
 source   : data/copart_sales.csv.gz

@@ -18,6 +18,7 @@ backend/data/*.db-journal
 node_modules/
 dist/
 *.local
+*.tsbuildinfo
 
 # Environment / secrets
 .env

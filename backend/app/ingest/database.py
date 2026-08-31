@@ -11,6 +11,7 @@ import sqlite3
 from collections.abc import Iterable
 from pathlib import Path
 
+from app.domain.text import search_key
 from app.domain.vehicle import Vehicle
 
 VEHICLE_COLUMNS: tuple[str, ...] = (
@@ -53,6 +54,10 @@ VEHICLE_COLUMNS: tuple[str, ...] = (
     "image_url",
 )
 
+# Written by ingestion, not part of the domain model: punctuation-folded keys
+# that let make/model lookups stay index-backed.
+DERIVED_COLUMNS: tuple[str, ...] = ("make_key", "model_key")
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS vehicles (
     lot_number                 TEXT PRIMARY KEY,
@@ -91,10 +96,12 @@ CREATE TABLE IF NOT EXISTS vehicles (
     location_state             TEXT,
     location_zip               TEXT,
     location_country           TEXT,
-    image_url                  TEXT
+    image_url                  TEXT,
+    make_key                   TEXT NOT NULL,
+    model_key                  TEXT
 );
 
-CREATE INDEX IF NOT EXISTS idx_vehicles_make_model ON vehicles (make, model);
+CREATE INDEX IF NOT EXISTS idx_vehicles_make_model ON vehicles (make_key, model_key);
 CREATE INDEX IF NOT EXISTS idx_vehicles_year       ON vehicles (year);
 CREATE INDEX IF NOT EXISTS idx_vehicles_bid        ON vehicles (current_bid_usd);
 CREATE INDEX IF NOT EXISTS idx_vehicles_odometer   ON vehicles (odometer);
@@ -106,6 +113,10 @@ CREATE INDEX IF NOT EXISTS idx_vehicles_trans      ON vehicles (transmission);
 CREATE INDEX IF NOT EXISTS idx_vehicles_sale_date  ON vehicles (sale_date);
 """
 
+# Bumped whenever the table or its derived columns change.  A database built
+# by an older version is rebuilt from the export rather than half-migrated.
+SCHEMA_VERSION = 1
+
 
 def connect(path: Path | str) -> sqlite3.Connection:
     connection = sqlite3.connect(str(path))
@@ -114,21 +125,28 @@ def connect(path: Path | str) -> sqlite3.Connection:
 
 
 def create_schema(connection: sqlite3.Connection) -> None:
+    """Create the schema, discarding a table written by an older version."""
+    current = int(connection.execute("PRAGMA user_version").fetchone()[0])
+    if current != SCHEMA_VERSION:
+        connection.execute("DROP TABLE IF EXISTS vehicles")
     connection.executescript(SCHEMA)
+    connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     connection.commit()
 
 
 def to_row(vehicle: Vehicle) -> tuple[object, ...]:
     payload = vehicle.model_dump(mode="json")
-    return tuple(payload[column] for column in VEHICLE_COLUMNS)
+    values = [payload[column] for column in VEHICLE_COLUMNS]
+    values.append(search_key(vehicle.make))
+    values.append(search_key(vehicle.model) if vehicle.model else None)
+    return tuple(values)
 
 
 def replace_vehicles(connection: sqlite3.Connection, vehicles: Iterable[Vehicle]) -> int:
     """Upsert lots by lot number, so re-running an import refreshes in place."""
-    placeholders = ", ".join("?" * len(VEHICLE_COLUMNS))
-    statement = (
-        f"INSERT OR REPLACE INTO vehicles ({', '.join(VEHICLE_COLUMNS)}) VALUES ({placeholders})"
-    )
+    columns = VEHICLE_COLUMNS + DERIVED_COLUMNS
+    placeholders = ", ".join("?" * len(columns))
+    statement = f"INSERT OR REPLACE INTO vehicles ({', '.join(columns)}) VALUES ({placeholders})"
     cursor = connection.executemany(statement, (to_row(vehicle) for vehicle in vehicles))
     connection.commit()
     return cursor.rowcount

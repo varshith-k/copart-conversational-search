@@ -49,13 +49,19 @@ def test_health_reports_inventory_and_the_active_extractor(client: TestClient) -
     assert body["extractor"] in {"rules", "llm"}
 
 
-def test_inventory_meta_lists_what_the_export_contains_and_withholds(
+def test_inventory_meta_reports_what_the_loaded_export_contains(
     client: TestClient,
 ) -> None:
+    """Withheld fields are measured, not assumed.
+
+    The fixture inventory carries bids (unlike Copart's public export) but no
+    VINs or images, and the endpoint must reflect exactly that.
+    """
     body = client.get("/api/meta/inventory").json()
     assert "TOYOTA" in body["makes"]
     assert "FL" in body["states"]
-    assert "current_bid_usd" in body["unavailable_fields"]
+    assert "current_bid_usd" not in body["unavailable_fields"]
+    assert {"vin", "image_url"} <= set(body["unavailable_fields"])
 
 
 def test_structured_search_bypasses_the_conversational_layer(client: TestClient) -> None:

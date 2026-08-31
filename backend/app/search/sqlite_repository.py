@@ -28,12 +28,17 @@ from app.search.repository import SearchPage, Vocabulary
 
 _SELECT_COLUMNS = ", ".join(VEHICLE_COLUMNS)
 
-# Columns a filter can bound that an export may simply not populate.
-NULLABLE_FILTER_COLUMNS: tuple[str, ...] = (
+# Columns an export may simply not populate -- either because a filter can bound
+# them or because the UI shows them.  Emptiness is measured, never assumed.
+NULLABLE_COLUMNS: tuple[str, ...] = (
     "current_bid_usd",
+    "buy_it_now_usd",
+    "estimated_retail_value_usd",
     "repair_cost_usd",
     "odometer",
     "year",
+    "vin",
+    "image_url",
 )
 
 
@@ -209,7 +214,7 @@ class SqliteVehicleRepository:
         return self._vocabulary
 
     def unavailable_fields(self) -> frozenset[str]:
-        """Filterable columns that are null on every lot in this export.
+        """Columns that are null on every lot in this export.
 
         Derived rather than hardcoded: Copart's public export withholds bids,
         but a member export that includes them makes the warning disappear on
@@ -218,7 +223,7 @@ class SqliteVehicleRepository:
         if self._unavailable is None:
             missing = {
                 column
-                for column in NULLABLE_FILTER_COLUMNS
+                for column in NULLABLE_COLUMNS
                 if self._connection.execute(
                     f"SELECT COUNT({column}) AS n FROM vehicles"
                 ).fetchone()["n"]

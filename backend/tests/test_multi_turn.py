@@ -189,3 +189,13 @@ def test_an_expired_conversation_is_reported_as_missing() -> None:
     first = store.create()
     store.create()
     assert store.get(first.id) is None
+
+
+def test_the_conversation_store_is_bounded() -> None:
+    """Unbounded session storage keyed by a client id is a memory leak."""
+    store = InMemoryConversationStore(max_conversations=3)
+    ids = [store.create().id for _ in range(5)]
+
+    assert len(store) == 3
+    assert store.get(ids[0]) is None
+    assert store.get(ids[-1]) is not None

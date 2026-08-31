@@ -44,7 +44,10 @@ class InventoryMetaResponse(BaseModel):
     states: list[str]
     damage_types: list[str]
     unavailable_fields: list[str] = Field(
-        description="Fields the loaded export withholds; filters on these match nothing"
+        description=(
+            "Columns empty on every lot in the loaded export, measured at query "
+            "time; filters on these match nothing"
+        )
     )
 
 

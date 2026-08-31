@@ -105,3 +105,19 @@ def test_sort_orders_place_missing_values_last(repository: SqliteVehicleReposito
 def test_out_of_range_filter_values_are_rejected(field: str, value: object) -> None:
     with pytest.raises(ValueError):
         SearchFilters(**{field: value})
+
+
+def test_unavailable_fields_are_detected_from_the_loaded_data() -> None:
+    """An export that withholds bids reports it; one that includes them does not."""
+    from tests.conftest import INVENTORY, make_vehicle
+
+    with_bids = SqliteVehicleRepository.in_memory(INVENTORY)
+    assert "current_bid_usd" not in with_bids.unavailable_fields()
+    assert "vin" in with_bids.unavailable_fields()
+    with_bids.close()
+
+    without_bids = SqliteVehicleRepository.in_memory(
+        [make_vehicle("9001", current_bid_usd=None)]
+    )
+    assert "current_bid_usd" in without_bids.unavailable_fields()
+    without_bids.close()

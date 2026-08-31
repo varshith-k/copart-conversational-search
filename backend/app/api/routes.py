@@ -21,16 +21,6 @@ from app.domain.filters import FILTER_GROUPS, SortOrder
 from app.services.messages import describe_filters
 from app.services.search_service import ConversationalSearchService
 
-# Columns Copart's public export withholds.  Surfaced so the UI can explain why
-# a price filter returns nothing instead of looking broken.
-UNAVAILABLE_IN_PUBLIC_EXPORT = [
-    "current_bid_usd",
-    "buy_it_now_usd",
-    "estimated_retail_value_usd",
-    "vin",
-    "image_url",
-]
-
 router = APIRouter(prefix="/api")
 
 
@@ -68,7 +58,7 @@ def inventory_meta(repository: RepositoryDep) -> InventoryMetaResponse:
         makes=sorted(vocabulary.makes),
         states=sorted(vocabulary.states),
         damage_types=sorted(vocabulary.damage_types),
-        unavailable_fields=UNAVAILABLE_IN_PUBLIC_EXPORT,
+        unavailable_fields=sorted(repository.unavailable_fields()),
     )
 
 

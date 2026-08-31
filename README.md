@@ -49,9 +49,10 @@ data* and says so:
 > export publishes no price data on any lot, so that filter can never match. Remove it
 > to see results.
 
-That detection is a query over the loaded corpus, not a hardcoded rule — drop in a
-Copart member export that includes `highBid` and the warning disappears on its own and
-price search starts working. Price behaviour is covered by tests using fixture
+That detection is a `COUNT` over the loaded corpus, not a hardcoded list — both the
+assistant's explanation and `GET /api/meta/inventory` report it. Drop in a Copart member
+export that includes `highBid` and the warning disappears on its own and price search
+starts working; the backend tests prove both directions. Price behaviour is covered by tests using fixture
 inventory that *does* carry bids.
 
 Everything else — make, model, year, mileage, title, damage, fuel, transmission,
@@ -157,7 +158,7 @@ backend/
     ingest/       CSV loader, value normalization, SQLite schema
   scripts/import_copart.py
   data/copart_sales.csv.gz        25,975 real Copart lots
-  tests/                          185 tests
+  tests/                          187 tests
 frontend/src/
   App.tsx, api.ts, types.ts, format.ts, components/
 ```
@@ -279,7 +280,7 @@ why. `GET /api/health` reports which extractor is live.
 
 ```bash
 cd backend
-.venv/bin/python -m pytest        # 185 tests
+.venv/bin/python -m pytest        # 187 tests
 .venv/bin/ruff check app tests scripts
 .venv/bin/mypy app                # strict
 
